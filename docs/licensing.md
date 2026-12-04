@@ -12,7 +12,7 @@ io/github/zetrey/irisfullscreenfpsfix/*.class          (3 classes, written for t
 ```
 
 No third-party source code, binary or asset is bundled. There is no jar-in-jar content, no shaded
-library and no copied snippet: the whole mod is the ~150 lines under `src/main/java`.
+library and no copied snippet: the whole mod is fewer than 200 lines under `src/main/java`.
 
 ## Build-time components (not redistributed)
 

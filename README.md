@@ -53,7 +53,7 @@ Same world, same camera, 1600x900, windowed -> fullscreen -> windowed, BSL v10.1
 | Iris + Sodium, shaders off (control) | 1 | 1140.9 | 1142.8 | +0.2% |
 
 Per-run numbers, the full evidence chain (GL state dumps, GPU stage timings, the intervention
-experiments that isolated the cause) and the reproduction harness are in [`docs/`](docs/).
+experiments that isolated the cause) and the raw A/B data are in [`docs/`](docs/).
 
 ## Requirements
 

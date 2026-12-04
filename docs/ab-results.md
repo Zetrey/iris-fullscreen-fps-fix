@@ -21,8 +21,13 @@ Frames are counted by a Mixin on `Minecraft#runTick`; "FPS" is frames divided by
 of the interval. Instrumented runs that use `glFinish` for stage timings are marked as such and are
 **not** used for FPS comparisons.
 
-Raw per-run logs stay on the test machine (they are tens of megabytes and contain paths). The values
-below are extracted from them; `source_log` is the file name in the local `gamedir`.
+Raw per-run logs stay on the test machine (they are tens of megabytes and contain absolute paths). The
+values below are extracted from them; `source_log` is the file name in the local test instance.
+
+The probe mod itself is not part of this repository: it mixins into Iris internals, is not needed to use
+or verify the fix, and would be dead weight for users. Section 3 of the analysis lists exactly what it
+measured, so the experiment can be rebuilt, and the manual procedure below is enough to check the fix
+by hand.
 
 ## Headline result
 
@@ -100,6 +105,16 @@ before/after ratio is meaningful.
 Combined with the view-direction experiment (looking at the sky: 470.7 -> 463.2 FPS; looking at the
 ground: 384.9 -> 283.8 FPS), the extra cost is proportional to the terrain/entity fragments written into
 the g-buffer.
+
+## Checking it by hand (no probe needed)
+
+1. Install 1.21.1 + NeoForge + Sodium + Iris + a shader pack, enter a world, note the FPS.
+2. Toggle fullscreen twice.
+3. Without the mod: the FPS drops by roughly a quarter and stays there.
+4. With the mod: the FPS returns to where it was.
+
+Doing the same on a copy of the instance with `enabled=false` in
+`config/iris-fullscreen-fps-fix.properties` gives the two arms of the comparison in a single install.
 
 ## Machine-readable data
 
