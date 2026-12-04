@@ -1,0 +1,116 @@
+# ---------------------------------------------------------------------------
+# Build output
+# ---------------------------------------------------------------------------
+build/
+out/
+classes/
+*.class
+.gradle/
+!gradle/wrapper/gradle-wrapper.jar
+
+# ---------------------------------------------------------------------------
+# IDE / editor
+# ---------------------------------------------------------------------------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+*.swp
+*~
+
+# ---------------------------------------------------------------------------
+# Operating system
+# ---------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------------------------------------------------------------------------
+# Logs / crash dumps / profiling output
+# ---------------------------------------------------------------------------
+*.log
+*.log.gz
+logs/
+crash-reports/
+hs_err_pid*
+replay_pid*
+*.jfr
+*.jfc
+*.hprof
+*.dmp
+*.trace
+*.spill
+
+# ---------------------------------------------------------------------------
+# Minecraft installation, launcher and game data.
+# Never commit the game itself or anything that ships with it.
+# ---------------------------------------------------------------------------
+.minecraft/
+.minecraft-*/
+.minecraft_*/
+assets/
+libraries/
+versions/
+natives/
+natives-*/
+client.jar
+server.jar
+minecraft_server*.jar
+run/
+runs/
+saves/
+screenshots/
+shaderpacks/
+shaderpacks-*/
+resourcepacks/
+resourcepacks-*/
+datapacks/
+mods/
+mods-*/
+third_party/
+third-party/
+libs/
+lib/
+ref/
+work/
+probe/
+gamedir/
+*.zip
+
+# ---------------------------------------------------------------------------
+# Account credentials and other secrets
+# ---------------------------------------------------------------------------
+.env
+.env.*
+*.env
+secrets.*
+credentials*
+token*
+*_token.txt
+auth.json
+launcher_accounts.json
+launcher_profiles.json
+usercache.json
+usernamecache.json
+servers.dat
+options.txt
+optionsof.txt
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+
+# ---------------------------------------------------------------------------
+# Local tooling that should stay on one machine
+# ---------------------------------------------------------------------------
+*.bat.local
+*.ps1.local
+local.properties

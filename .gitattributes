@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+# Shell scripts must keep LF so that ./gradlew works on Linux/macOS CI runners.
+*.sh text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binaries
+*.jar binary
+*.png binary
+*.zip binary

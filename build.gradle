@@ -1,0 +1,68 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+group = mod_group_id
+version = mod_version
+
+base {
+    archivesName = 'iris-fullscreen-fps-fix'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = neoforge_version
+
+    runs {
+        client {
+            client()
+        }
+    }
+
+    mods {
+        iris_fullscreen_fps_fix {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Inject the values from gradle.properties into neoforge.mods.toml so the
+// version only has to be bumped in one place (and CI can override it).
+tasks.named('processResources', ProcessResources).configure {
+    def expandProps = [
+        mod_id       : mod_id,
+        mod_name     : mod_name,
+        mod_version  : project.version,
+        mod_authors  : mod_authors,
+        mod_license  : 'MIT',
+        mod_issue_url: 'https://github.com/Zetrey/iris-fullscreen-fps-fix/issues'
+    ]
+    inputs.properties(expandProps)
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand expandProps
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes(
+            'Specification-Title'   : mod_name,
+            'Specification-Vendor'  : mod_authors,
+            'Specification-Version' : '1',
+            'Implementation-Title'  : mod_name,
+            'Implementation-Version': project.version,
+            'Implementation-Vendor' : mod_authors
+        )
+    }
+}
