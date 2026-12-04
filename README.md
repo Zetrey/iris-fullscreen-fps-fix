@@ -10,6 +10,10 @@
 A tiny client-side NeoForge mod for **Minecraft 1.21.1** that gives Iris + Sodium their frame rate
 back after you switch to fullscreen or resize the window.
 
+This is a **workaround**, not an upstream fix: it removes a reproducible frame-rate regression by
+re-creating one rendering resource at a better moment. What is proven, what is inferred and what was not
+tested is spelled out in [docs/analysis.md](docs/analysis.md#53-limits-of-this-analysis).
+
 > Upstream issue: [IrisShaders/Iris#3020](https://github.com/IrisShaders/Iris/issues/3020)
 
 ---
@@ -48,7 +52,7 @@ Same world, same camera, 1600x900, windowed -> fullscreen -> windowed, BSL v10.1
 | Setup | Runs | Before | After fullscreen round-trip | Change |
 |---|---|---|---|---|
 | Iris + Sodium + BSL, **no fix** | 4 | 358.5 FPS | 262.0 FPS | **-26.9%** |
-| Iris + Sodium + BSL, **with this mod** | 6 | 366.3 FPS | 364.9 FPS | **-0.4%** |
+| Iris + Sodium + BSL, **with this mod** | 7 | 367.4 FPS | 366.5 FPS | **-0.3%** |
 | Sodium only (control) | 1 | 2404.8 | 2393.2 | -0.5% |
 | Iris + Sodium, shaders off (control) | 1 | 1140.9 | 1142.8 | +0.2% |
 
@@ -59,8 +63,8 @@ experiments that isolated the cause) and the raw A/B data are in [`docs/`](docs/
 
 | | |
 |---|---|
-| Minecraft | 1.21.1 |
-| Loader | NeoForge 21.1.x (client only) |
+| Minecraft | 1.21.1 exactly (`[1.21.1]` in the mod metadata) |
+| Loader | NeoForge 21.1.x (declared range `[21.1.0,21.2.0)`, client only) |
 | Java | 21 |
 | Side | client |
 | Dependencies | none (Iris is not required; the mod is simply useless without it) |
@@ -98,7 +102,9 @@ formats, version counters, GL state, draw calls) stays identical.
 
 Rebuilding the main target again from a quiet point in the frame clears it. Rebuilding Iris' entire
 rendering pipeline does not. That asymmetry is what pinned the cause on the render target rather than
-on Iris' objects.
+on Iris' objects - it does not explain *why* the re-created target is slow, and no OpenGL query exposes
+that. The limits of the analysis are listed explicitly in
+[docs/analysis.md](docs/analysis.md#53-limits-of-this-analysis).
 
 Read the full analysis: [English](docs/analysis.md) | [中文](docs/analysis.zh-CN.md).
 
@@ -107,9 +113,10 @@ Read the full analysis: [English](docs/analysis.md) | [中文](docs/analysis.zh-
 - Does **not** modify Iris, Sodium or any Minecraft class other than injecting a hook at the tail of
   `Minecraft#resizeDisplay`.
 - With Iris absent, the extra rebuild is harmless.
-- Coexists with [irisscalefix](https://github.com/aimZG/irisscalefix): that mod fixes a *different*
-  bug on the same trigger (visual corruption after resizing); this one fixes the *frame rate*. Install
-  both if you see both symptoms.
+- [irisscalefix](https://github.com/aimZG/irisscalefix) fixes a *different* bug on the same trigger
+  (visual corruption after resizing); this one fixes the *frame rate*. The two are expected to coexist -
+  they touch different code - but that combination has **not been tested** here. Install both if you see
+  both symptoms, and report it if something breaks.
 - No conflicting mod is known; if something breaks, please open an issue.
 
 ## Building from source

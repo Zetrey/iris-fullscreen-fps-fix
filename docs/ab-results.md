@@ -34,7 +34,7 @@ by hand.
 | Setup | Runs | A (mean) | B (mean) | Delta |
 |---|---|---|---|---|
 | Iris + Sodium + BSL, no fix | 4 | 358.5 FPS | 262.0 FPS | **-26.9%** |
-| Iris + Sodium + BSL, with the fix | 6 | 366.3 FPS | 364.9 FPS | **-0.4%** |
+| Iris + Sodium + BSL, with the fix | 7 | 367.4 FPS | 366.5 FPS | **-0.3%** |
 | Sodium only | 1 | 2404.8 | 2393.2 | -0.5% |
 | Iris + Sodium, shaders off | 1 | 1140.9 | 1142.8 | +0.2% |
 
@@ -59,6 +59,7 @@ by hand.
 | fix-4 | 1.0.0 | + fix | 364.3 | 363.3 | -0.3% |
 | fix-5 | 1.0.0 | + fix | 363.3 | 360.2 | -0.9% |
 | fix-6 | **1.0.0 release jar** | + fix | 387.9 | 387.5 | -0.1% |
+| fix-7 | 1.0.0, tightened version ranges | + fix | 374.4 | 376.0 | +0.4% |
 
 "pre-release" runs used the same code with the project's original mod id, before the public rename.
 The release jar (fix-6) logged its rebuilds at 1600x900, 2560x1440 and back, i.e. the mechanism did
@@ -74,6 +75,22 @@ fire in that session.
 These two are what makes the bug specific: without Iris, or without a shader pack, the same fullscreen
 round-trip costs nothing. In the shaders-off case the frame is not GPU-bound at all (1140 FPS), so a
 GPU-side regression cannot show up.
+
+## Cost of the rebuild
+
+The mod logs how long its own rebuild takes (§System.nanoTime()§ around §RenderTarget#resize§, i.e. CPU
+time in the render thread, including the driver's allocation calls). From the fix-7 session:
+
+| Target size | Rebuild time |
+|---|---|
+| 1600x900 (startup) | 1.02 ms |
+| 2560x1440 (after going fullscreen) | 3.39 ms |
+| 1600x900 (after returning to windowed) | 0.33 ms |
+
+So it is **not** sub-millisecond at every resolution: it is well under a frame at 1600x900 and around
+3 ms - a fifth of a frame at 60 FPS, a full frame at 300 FPS - at 2560x1440. That is why the rebuild is
+debounced by 250 ms instead of running on every §resizeDisplay§ call, and why it is worth removing once
+the ordering itself is fixed upstream.
 
 ## Interventions (what can and cannot undo the drop)
 

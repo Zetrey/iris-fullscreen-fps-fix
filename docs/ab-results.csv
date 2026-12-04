@@ -1,16 +1,17 @@
-kind,run,build,mods,resolution,stage_a_fps,stage_b_fps,delta_pct,source_log,notes
-baseline,nofix-1,pre-release,Iris+Sodium+BSL,1600x900,361.3,264.3,-26.8,run-nofix-1.log,
-baseline,nofix-2,pre-release,Iris+Sodium+BSL,1600x900,360.2,264.2,-26.7,run-ab-nofix-1.log,
-baseline,nofix-3,pre-release,Iris+Sodium+BSL,1600x900,360.5,255.3,-29.2,run-nofix-3.log,
-baseline,nofix-4,pre-release,Iris+Sodium+BSL,1600x900,352.1,264.3,-24.9,run-resizesame.log,same session used for the resize-same recovery lever
-fixed,fix-1,pre-release,Iris+Sodium+BSL+fix,1600x900,369.1,364.1,-1.4,run-fix-1.log,
-fixed,fix-2,pre-release,Iris+Sodium+BSL+fix,1600x900,349.2,348.7,-0.1,run-fix1.log,
-fixed,fix-3,pre-release,Iris+Sodium+BSL+fix,1600x900,363.9,365.7,+0.5,run-fix-3.log,
-fixed,fix-4,1.0.0,Iris+Sodium+BSL+fix,1600x900,364.3,363.3,-0.3,run-finalfix.log,
-fixed,fix-5,1.0.0,Iris+Sodium+BSL+fix,1600x900,363.3,360.2,-0.9,run-final2.log,
-fixed,fix-6,1.0.0-release,Iris+Sodium+BSL+fix,1600x900,387.9,387.5,-0.1,run-verify-100.log,release artifact, rebuilds logged at 1600x900, 2560x1440, 1600x900
-control,control-sodium,pre-release,Sodium,1600x900,2404.8,2393.2,-0.5,run-sodium_fs.log,no Iris
-control,control-noshader,pre-release,Iris+Sodium shaders-off,1600x900,1140.9,1142.8,+0.2,run-noshader2.log,enableShaders=false
-lever,rebuild-lever,pre-release,Iris+Sodium+BSL,1600x900,363.7,,,run-rebuild.log,C=357.7 fps after destroyBuffers()+createBuffers() on the main target
-lever,resize-same-lever,pre-release,Iris+Sodium+BSL,1600x900,352.1,,,run-resizesame.log,C=361.1 fps after main.resize(w,h) with unchanged size
-lever,pipeline-recreate,pre-release,Iris+Sodium+BSL,1600x900,247.7,,,run-recreate.log,C=202.2 then D=201.3 after Iris destroyPipeline()+preparePipeline(); glFinish timing active
+"kind","run","build","mods","resolution","stage_a_fps","stage_b_fps","delta_pct","source_log","notes"
+"baseline","nofix-1","pre-release","Iris+Sodium+BSL","1600x900","361.3","264.3","-26.8","run-nofix-1.log",""
+"baseline","nofix-2","pre-release","Iris+Sodium+BSL","1600x900","360.2","264.2","-26.7","run-ab-nofix-1.log",""
+"baseline","nofix-3","pre-release","Iris+Sodium+BSL","1600x900","360.5","255.3","-29.2","run-nofix-3.log",""
+"baseline","nofix-4","pre-release","Iris+Sodium+BSL","1600x900","352.1","264.3","-24.9","run-resizesame.log","same session also used for the resize-same recovery lever"
+"fixed","fix-1","pre-release","Iris+Sodium+BSL+fix","1600x900","369.1","364.1","-1.4","run-fix-1.log",""
+"fixed","fix-2","pre-release","Iris+Sodium+BSL+fix","1600x900","349.2","348.7","-0.1","run-fix1.log",""
+"fixed","fix-3","pre-release","Iris+Sodium+BSL+fix","1600x900","363.9","365.7","0.5","run-fix-3.log",""
+"fixed","fix-4","1.0.0","Iris+Sodium+BSL+fix","1600x900","364.3","363.3","-0.3","run-finalfix.log",""
+"fixed","fix-5","1.0.0","Iris+Sodium+BSL+fix","1600x900","363.3","360.2","-0.9","run-final2.log",""
+"fixed","fix-7","1.0.0","Iris+Sodium+BSL+fix","1600x900","374.4","376.0","0.4","run-v100-tuned.log","tightened version ranges; rebuild cost 1.02 / 3.39 / 0.33 ms"
+"fixed","fix-6","1.0.0","Iris+Sodium+BSL+fix","1600x900","387.9","387.5","-0.1","run-verify-100.log","release build; rebuilds logged at 1600x900 / 2560x1440 / 1600x900"
+"control","control-sodium","pre-release","Sodium","1600x900","2404.8","2393.2","-0.5","run-sodium_fs.log","no Iris installed"
+"control","control-noshader","pre-release","Iris+Sodium shaders-off","1600x900","1140.9","1142.8","0.2","run-noshader2.log","enableShaders=false"
+"lever","rebuild-lever","pre-release","Iris+Sodium+BSL","1600x900","363.7","","","run-rebuild.log","C=357.7 fps after destroyBuffers()+createBuffers() on the main target"
+"lever","resize-same-lever","pre-release","Iris+Sodium+BSL","1600x900","352.1","","","run-resizesame.log","C=361.1 fps after main.resize(w,h) with an unchanged window size"
+"lever","pipeline-recreate","pre-release","Iris+Sodium+BSL","1600x900","247.7","","","run-recreate.log","C=202.2 then D=201.3 after Iris destroyPipeline()+preparePipeline(); glFinish timing active"

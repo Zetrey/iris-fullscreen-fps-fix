@@ -6,8 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to release (must already exist, e.g. v1.0.0)'
+        description: 'Existing tag to release, e.g. v1.0.0'
         required: true
+        type: string
 
 permissions:
   contents: write
@@ -17,9 +18,26 @@ jobs:
     name: Build and publish
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      # Resolve the tag before checking anything out: a manual run must release the code that the
+      # tag points at, not whatever happens to be on the branch that was selected in the UI.
+      - name: Resolve tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$TAG' is not a vX.Y.Z tag"
+            exit 1
+          fi
+          echo "Resolved tag: $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the tag being released
         uses: actions/checkout@v7
         with:
+          ref: ${{ steps.tag.outputs.tag }}
           fetch-depth: 0
 
       - name: Set up JDK 21
@@ -31,18 +49,18 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Resolve tag
-        id: tag
+      - name: Verify the tag matches mod_version
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
           VERSION="${TAG#v}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           MOD_VERSION="$(grep -E '^mod_version=' gradle.properties | cut -d= -f2)"
           if [ "$VERSION" != "$MOD_VERSION" ]; then
-            echo "::error::Tag $TAG does not match mod_version=$MOD_VERSION in gradle.properties"
+            echo "::error::tag $TAG does not match mod_version=$MOD_VERSION in gradle.properties"
             exit 1
           fi
+          echo "Releasing $TAG (mod_version $MOD_VERSION)"
 
       - name: Build
         run: ./gradlew build --no-daemon --stacktrace
@@ -50,9 +68,16 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          gh release create "${{ steps.tag.outputs.tag }}" \
-            build/libs/*.jar \
-            --repo "${{ github.repository }}" \
-            --title "Iris Fullscreen FPS Fix ${{ steps.tag.outputs.tag }}" \
-            --generate-notes
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; replacing the attached jar"
+            gh release upload "$TAG" build/libs/*.jar --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" build/libs/*.jar \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Iris Fullscreen FPS Fix $TAG" \
+              --verify-tag \
+              --generate-notes
+          fi

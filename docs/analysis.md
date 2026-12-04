@@ -4,6 +4,12 @@
 > Environment: Minecraft 1.21.1, NeoForge 21.1.x, Sodium 0.8.13, Iris 1.8.14-beta.1, BSL v10.1.8
 > Outcome: standalone NeoForge Mixin mod, [Iris Fullscreen FPS Fix](../README.md), no changes to Iris or Sodium
 
+**Scope and status.** This is an empirical report about an *empirically validated workaround*. It shows a
+reproducible, measurable frame-rate regression, narrows down where the state that causes it lives by
+intervention experiments, and gives a minimal fix that removes it. It does **not** claim to know the
+driver-internal mechanism, and every place where the evidence stops short of a proof is called out in
+[section 5.3](#53-limits-of-this-analysis).
+
 ---
 
 ## 1. Summary
@@ -18,17 +24,19 @@
    passes keep exactly the same GPU time. What gets slower is the terrain/entity part of
    `LevelRenderer.renderLevel` (2.05 ms -> 3.07 ms). Looking at the sky (almost no terrain fragments)
    does not drop; looking at the ground drops by 27%.
-4. **Iris' pipeline is not the culprit.** Destroying and re-creating the whole Iris pipeline (new
-   `RenderTargets`, new FBOs, new programs, `preparePipeline`) does **not** restore the frame rate, and
-   every Iris FBO is `FRAMEBUFFER_COMPLETE` with the correct depth attachment.
-5. **The lesion is Minecraft's main render target.** The window-mode switch rebuilds the main target
+4. **The cause is not in Iris' rebuildable state.** Destroying and re-creating the whole Iris pipeline
+   (new `RenderTargets`, new FBOs, new programs, `preparePipeline`) does **not** restore the frame rate,
+   and every Iris FBO is `FRAMEBUFFER_COMPLETE` with the correct depth attachment. Iris is still part of
+   the *mechanism* - the g-buffer FBOs are what mount the main target's depth texture - but the state
+   that gets stuck is not one of Iris' objects (see [5.3](#53-limits-of-this-analysis)).
+5. **The intervention that works only touches Minecraft's main render target.** The window-mode switch rebuilds the main target
    *between two `glfwSwapBuffers` calls*. The target that comes out of that moment - and whose depth
    texture is mounted directly by Iris' g-buffer FBOs - is left in a permanently inefficient state.
    Rebuilding that same target once, from a quiet point in the frame, restores the frame rate
    completely (363.7 -> 265.1 -> rebuild -> 357.7).
 6. **Fix.** Hook `Minecraft#resizeDisplay`, wait until the window size has settled, then rebuild the
    main target at the start of the next frame. A/B: without the fix 358.5 -> 262.0 FPS, with it
-   366.3 -> 364.9 FPS.
+   367.4 -> 366.5 FPS.
 
 ## 2. Test environment
 
@@ -78,7 +86,7 @@ Control groups: Sodium only (no Iris), and Iris + Sodium with `enableShaders=fal
 With shaders off the frame is not GPU-bound at all (1100+ FPS), so a GPU-side regression is invisible
 there. That is why the bug is only ever reported by shader users.
 
-### 4.2 What stays exactly the same
+### 4.2 What was measured to be identical
 
 | Metric | Before | After |
 |---|---|---|
@@ -144,28 +152,65 @@ away.
 2. The main target's depth texture is mounted directly into Iris' g-buffer framebuffers (terrain and
    entities write colortex + that depth).
 3. A target rebuilt at that moment is subsequently written to in a visibly less efficient way
-   (~+50% fragment cost), even though the GL command stream, state, attachments and formats all look
-   correct, so no conventional check (FBO completeness, depth version counter, attachment ids) notices.
+   (~+50% fragment cost), even though every observable property - the sampled GL state, attachments,
+   formats, draw and geometry counts - looks correct, so no conventional check (FBO completeness, depth
+   version counter, attachment ids) notices. (This is not the same as a byte-identical command stream;
+   see [5.3](#53-limits-of-this-analysis).)
 4. The regression only affects passes that *write geometry into the g-buffer*; the shadow pass and the
    composite passes are unaffected. With shaders off the frame is CPU/driver-bound, so it is masked.
 5. Restarting the game rebuilds the GL context and the main target, which is why only a restart helps;
    reloading shaders only rebuilds Iris' own objects, which is why it does not.
 
-### What could not be observed directly
+### 5.2 What is established, and what is inferred
 
-*Why* a target created at that instant is slow is driver-internal state - most likely related to GPU
-memory placement or framebuffer compression state - and cannot be read back through OpenGL queries.
-The conclusion rests on behaviour rather than on a driver counter:
+The observations above support a narrow, testable claim: **something about the main render target survives
+the window-mode switch in a state that costs ~50% more per g-buffer fragment, and re-creating that target
+clears it.** The reasoning that gets there is behavioural:
 
-- the GL command stream is identical within the same frame, yet GPU time increases: the difference must
-  be in the driver's execution;
-- rebuilding the Iris pipeline changes nothing, so it is not an Iris object;
-- rebuilding the main target - and only that - restores performance, so the state lives there.
+- the passes that write into the g-buffer get slower while the shadow and composite passes do not, and the
+  extra cost scales with the number of terrain/entity fragments (sky view vs ground view), so the cost is
+  per-fragment and not per-draw;
+- the measured GL state, attachments, formats, program/VAO/viewport and draw/geometry counts are the same
+  before and after, so the difference is not visible at the API level;
+- rebuilding Iris' pipeline leaves the regression in place, so it is not one of Iris' objects;
+- rebuilding the main target - and only that - removes it, so the state that matters belongs to that target.
+
+*Why* a target created at that instant is slow is driver-internal. The most plausible explanation is GPU
+memory placement or loss of framebuffer compression for the re-created depth/colour surfaces, but that is
+a hypothesis: it was **not** verified with a driver-level tool, and no OpenGL query exposes it.
 
 The report therefore states the cause as **"the main render target is rebuilt during the window-mode
-switch, which leaves it in an inefficient state"**, not as a specific Iris code defect. This is also why
-the existing community fixes (which re-attach Iris' depth texture to fix visual corruption) do **not**
-fix this problem.
+switch and is left in a less efficient state"**, not as a specific Iris code defect. This is also why the
+existing community fixes (which re-attach Iris' depth texture to fix visual corruption) do **not** fix
+this problem.
+
+### 5.3 Limits of this analysis
+
+These are the places where the evidence stops short of a proof. They are listed so that the report can be
+read (and challenged) accurately.
+
+1. **"Same GL state" is not "same command stream".** State was sampled at one point during a terrain draw,
+   plus per-frame draw/index/section counters from Mixins. The full sequence of GL calls was not captured
+   (that would need API tracing), so a hidden difference in call *order* or in some unqueried parameter
+   cannot be excluded from the data itself. What the data does rule out is a difference in *what is drawn*
+   and in the state that Minecraft and Iris set through their own code.
+2. **The pipeline-rebuild experiment does not exonerate Iris.** It shows the regression is not stored in
+   Iris' rebuildable objects. Iris is still part of the mechanism in the obvious way: it is Iris' g-buffer
+   FBOs that mount the main target's depth texture, which is why the same window resize does nothing on
+   Sodium-only setups. A shader pack that does not write depth into a mounted main depth texture might well
+   be immune - this was not tested.
+3. **The driver-internal explanation is a hypothesis** (memory placement / compression state). No Nsight,
+   no vendor counter, no GL query confirmed it. Any claim in this document that reads like "the driver
+   compresses the buffer differently" is inference, not measurement.
+4. **The measurements come from one machine** (RTX 5060, driver 616.92, Windows 11). Whether every affected
+   GPU family shows the same numbers is unknown; the bug reports suggest the symptom is common, but the
+   magnitudes in this report are local to this system.
+5. **Version range.** Only Minecraft 1.21.1 with NeoForge 21.1.x was tested. The bug is reported to be gone
+   in later Minecraft versions, which is consistent with a 1.21.1-specific ordering, but that was not
+   verified here either.
+6. **Interaction with other mods is not tested.** In particular the coexistence with
+   [irisscalefix](https://github.com/aimZG/irisscalefix) is an expectation based on both mods targeting
+   different symptoms and different code, not a test result.
 
 ### Why "maximise the window before the main menu" avoids it
 
@@ -222,7 +267,13 @@ Design points:
 - **250 ms debounce**: dragging a window edge fires `resizeDisplay` continuously; the rebuild happens
   once, after the user stops.
 - **At the top of a frame**, not around a swap and not mid-render, so the same race cannot be
-  reintroduced, and the frame is redrawn immediately afterwards (no black flash).
+  reintroduced, and the frame is redrawn immediately afterwards. The rebuild itself measured
+  **0.33-1.02 ms** of CPU time at 1600x900 and **3.39 ms** at 2560x1440 in the logged session
+  ([ab-results.md](ab-results.md#cost-of-the-rebuild)) - a hitch of one to a few frames is possible on
+  slower drivers, and the rebuild does allocate a framebuffer plus two full-size textures, which at
+  high resolutions is real VRAM churn. Hence the 250 ms debounce.
+- **Failure behaviour**: a `RuntimeException` from the rebuild is logged once and disables the
+  workaround for the rest of the session instead of retrying every frame; `Error`s are not caught.
 - Configurable through `config/iris-fullscreen-fps-fix.properties` for A/B testing.
 
 ## 7. A/B validation
@@ -243,9 +294,14 @@ rendering. Full per-run data: [ab-results.md](ab-results.md), [ab-results.csv](a
 | fix-4 | + this mod | 364.3 | 363.3 | -0.3% |
 | fix-5 | + this mod | 363.3 | 360.2 | -0.9% |
 | fix-6 | + this mod (1.0.0 release jar) | 387.9 | 387.5 | -0.1% |
+| fix-7 | + this mod (1.0.0, tightened version ranges) | 374.4 | 376.0 | +0.4% |
 
 The same sessions also confirm the recovery lever: in the no-fix runs, rebuilding the main target after
 the drop restores ~358-361 FPS.
+
+Spread within the fix group (349-388 FPS) is between-session variance - camera framing and background
+load differ slightly per launch - which is why only the A -> B delta inside one session is used as the
+measurement.
 
 ## 8. Relationship to existing community fixes
 
@@ -261,8 +317,10 @@ The symptom here is different (a frame-rate loss, not corruption) and, measured 
 - rebuilding the whole Iris pipeline does not help;
 - rebuilding the Minecraft main target alone is enough.
 
-So these are **two different failures on the same trigger**. This mod coexists with irisscalefix, but it
-does not fix the same thing. If you see corruption as well, install both.
+So these are **two different failures on the same trigger**. This mod is not a replacement for
+irisscalefix and does not fix the same thing; the two are expected to coexist because they touch different
+code, but that combination was **not tested** (see [5.3](#53-limits-of-this-analysis), item 6). If you see
+corruption as well, install both - and if that breaks, please open an issue.
 
 ## 9. Suggestions for upstream
 
@@ -274,7 +332,15 @@ does not fix the same thing. If you see corruption as well, install both.
    `TextureInfoCache`). That does not change existing behaviour but removes this class of race.
 3. **Iris robustness**: `RenderTargets.resizeIfNeeded` relies on a depth-texture *version counter*,
    which cannot distinguish "same id, different object" when texture ids are recycled by `TextureUtil`.
-   Comparing texture object identity as well (or a `glIsTexture` sanity check) would harden it.
+   OpenGL has no portable way to ask "is this the same object as before" - `glIsTexture` only answers
+   "is this a texture name", so it cannot help here. The practical fix is to compare something that
+   changes with the allocation instead: query the attached texture's size/format with
+   `glGetTexLevelParameteri` and compare it against the expected main-target size, or (cleaner) have
+   Minecraft bump an explicit generation counter every time `RenderTarget#createBuffers` runs and have
+   Iris compare that.
+4. **Anyone reimplementing this**: treat the workaround as a workaround. The rebuild costs one
+   allocation per resize (measured: see [ab-results.md](ab-results.md)), which is acceptable at
+   interactive rates but is not free, and it should be removed once the ordering is fixed upstream.
 
 ## 10. Reproducing this yourself
 

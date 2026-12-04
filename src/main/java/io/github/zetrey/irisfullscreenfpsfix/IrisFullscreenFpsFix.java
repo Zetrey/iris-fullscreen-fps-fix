@@ -34,6 +34,8 @@ public final class IrisFullscreenFpsFix {
 
 	private static volatile boolean pending;
 	private static volatile long lastResizeNanos;
+	/** Set if a rebuild ever failed; the workaround then stays out of the way for the rest of the session. */
+	private static boolean disabledAfterFailure;
 	private static int rebuilds;
 
 	/** Called from Minecraft#resizeDisplay (see mixin/MinecraftMixin). */
@@ -50,7 +52,7 @@ public final class IrisFullscreenFpsFix {
 
 	@SubscribeEvent
 	public static void onFrame(RenderFrameEvent.Pre event) {
-		if (!pending || !FixConfig.enabled()) {
+		if (!pending || disabledAfterFailure || !FixConfig.enabled()) {
 			return;
 		}
 		long now = System.nanoTime();
@@ -69,17 +71,27 @@ public final class IrisFullscreenFpsFix {
 		if (width <= 0 || height <= 0) {
 			return;
 		}
+		long startNanos = System.nanoTime();
 		try {
 			// Destroy + re-create the main target's framebuffer and textures. This is exactly what
 			// RenderTarget#resize performs; doing it here - after the window-mode switch, at the
 			// start of a frame - restores the frame rate that the resize took away.
 			main.resize(width, height, Minecraft.ON_OSX);
-			rebuilds++;
-			if (rebuilds <= 5 || FixConfig.verbose()) {
-				LOG.info("Rebuilt main render target at {}x{} (rebuild #{})", width, height, rebuilds);
-			}
-		} catch (Throwable t) {
-			LOG.warn("Failed to rebuild the main render target", t);
+		} catch (RuntimeException e) {
+			// An optional workaround must not take the game down: if the driver refuses the
+			// allocation, log it once and stop trying, instead of half-rebuilding the target on
+			// every subsequent frame. Errors (OutOfMemoryError and friends) are deliberately not
+			// caught here - the game is not in a state to continue in that case.
+			disabledAfterFailure = true;
+			LOG.warn("Rebuild of the main render target at {}x{} failed; the workaround is disabled for this session",
+				width, height, e);
+			return;
+		}
+		rebuilds++;
+		if (rebuilds <= 5 || FixConfig.verbose()) {
+			double millis = (System.nanoTime() - startNanos) / 1_000_000.0;
+			LOG.info("Rebuilt main render target at {}x{} in {} ms (rebuild #{})",
+				width, height, String.format("%.2f", millis), rebuilds);
 		}
 	}
 }

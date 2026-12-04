@@ -20,13 +20,13 @@ round-trip and never recover until the game is restarted.
 [[dependencies.${mod_id}]]
     modId = "neoforge"
     type = "required"
-    versionRange = "[21.1.0,)"
+    versionRange = "[21.1.0,21.2.0)"
     ordering = "NONE"
     side = "CLIENT"
 
 [[dependencies.${mod_id}]]
     modId = "minecraft"
     type = "required"
-    versionRange = "[1.21.1,1.22)"
+    versionRange = "[1.21.1]"
     ordering = "NONE"
     side = "CLIENT"

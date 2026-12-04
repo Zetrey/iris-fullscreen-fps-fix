@@ -10,6 +10,10 @@
 一个很小的客户端 NeoForge 模组，给 **Minecraft 1.21.1** 上的 Iris + Sodium 找回「切换全屏 / 改变窗口
 大小之后丢掉的那部分帧率」。
 
+这是一个**规避性修复（workaround）**，不是上游修复：它通过在更合适的时机重建一个渲染资源来消除一个可复现的
+退化。哪些是已证明的、哪些是推断、哪些没有测，都写在
+[docs/analysis.zh-CN.md](docs/analysis.zh-CN.md#54-本文的局限) 里。
+
 > 对应上游 Issue：[IrisShaders/Iris#3020](https://github.com/IrisShaders/Iris/issues/3020)
 
 ---
@@ -44,7 +48,7 @@
 | 配置 | 次数 | 切换前 | 全屏往返后 | 变化 |
 |---|---|---|---|---|
 | Iris + Sodium + BSL，**不装本模组** | 4 | 358.5 FPS | 262.0 FPS | **-26.9%** |
-| Iris + Sodium + BSL，**装本模组** | 6 | 366.3 FPS | 364.9 FPS | **-0.4%** |
+| Iris + Sodium + BSL，**装本模组** | 7 | 367.4 FPS | 366.5 FPS | **-0.3%** |
 | 仅 Sodium（对照） | 1 | 2404.8 | 2393.2 | -0.5% |
 | Iris + Sodium 关闭光影（对照） | 1 | 1140.9 | 1142.8 | +0.2% |
 
@@ -55,8 +59,8 @@
 
 | | |
 |---|---|
-| Minecraft | 1.21.1 |
-| 加载器 | NeoForge 21.1.x（仅客户端） |
+| Minecraft | 1.21.1（模组元数据里写死 `[1.21.1]`） |
+| 加载器 | NeoForge 21.1.x（声明范围 `[21.1.0,21.2.0)`，仅客户端） |
 | Java | 21 |
 | 侧 | 客户端 |
 | 依赖 | 无（不强制要求 Iris，只是没有 Iris 时它没有意义） |
@@ -92,7 +96,9 @@ Minecraft 1.21.1 在窗口模式变化时，是在**两次 buffer swap 之间**�
 但所有可观测属性（附件、格式、版本号、GL 状态、draw call）都完全一致。
 
 在帧首这个「安静」的时机再重建一次主目标就能清除它；而把 Iris 的整套渲染管线销毁重建则**没有**任何
-效果。正是这个不对称，把病因钉在了主渲染目标上，而不是 Iris 的对象里。
+效果。这个不对称把「卡住的状态」定位到了主渲染目标上，而不是 Iris 自己的对象里 —— 但它并不解释
+*为什么* 新重建出来的目标会慢，OpenGL 也查不到这一层。分析的边界见
+[docs/analysis.zh-CN.md](docs/analysis.zh-CN.md#54-本文的局限)。
 
 完整分析：[中文](docs/analysis.zh-CN.md) | [English](docs/analysis.md)。
 
@@ -100,8 +106,9 @@ Minecraft 1.21.1 在窗口模式变化时，是在**两次 buffer swap 之间**�
 
 - 除了在 `Minecraft#resizeDisplay` 尾部注入一个钩子之外，**不修改** Iris、Sodium 或任何 Minecraft 类。
 - 没装 Iris 时，多出来的那次重建是无害的。
-- 可与 [irisscalefix](https://github.com/aimZG/irisscalefix) 共存：那个模组修的是同一个触发面上的**另一个**
-  问题（调整窗口后画面错乱），本模组修的是**帧率**。两个症状都有的话就两个都装。
+- [irisscalefix](https://github.com/aimZG/irisscalefix) 修的是同一个触发面上的**另一个**问题（调整窗口后画面错乱），
+  本模组修的是**帧率**。两者改的是不同代码，预期可以共存，但**没有实测过**这个组合；两个症状都有就两个都装，
+  出问题请开 issue。
 - 目前没有已知冲突；如果有，请开 issue。
 
 ## 从源码构建
